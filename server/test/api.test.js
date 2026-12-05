@@ -839,3 +839,17 @@ test('SEO: SITE_URL define o domínio de canonical, sitemap e robots', async () 
     delete process.env.SITE_URL;
   }
 });
+
+test('SEO: www redireciona para o domínio oficial (SITE_URL)', async () => {
+  process.env.SITE_URL = 'https://exemplo.com.br';
+  try {
+    const http = require('node:http');
+    const status = await new Promise((resolve) => {
+      http.get(`${base}/sobre?x=1`, { headers: { host: 'www.exemplo.com.br' } }, (r) => resolve([r.statusCode, r.headers.location])).end();
+    });
+    assert.deepEqual(status, [301, 'https://exemplo.com.br/sobre?x=1']);
+    assert.equal((await fetch(`${base}/sobre`, { redirect: 'manual' })).status, 200, 'outro host não redireciona');
+  } finally {
+    delete process.env.SITE_URL;
+  }
+});
