@@ -406,15 +406,15 @@ test('produto.html vem montada no servidor com o conteúdo do banco', async () =
 
   const missing = await fetch(`${base}/produto.html?slug=nao-existe`);
   assert.equal(missing.status, 404);
-  assert.match(await missing.text(), /<meta name="robots" content="noindex">/);
+  assert.match(await missing.text(), /<meta name="robots" content="noindex, follow" \/>/);
 
   // sitemap lista o produto ativo e deixa de listar quando oculto
   let xml = await (await fetch(`${base}/sitemap.xml`)).text();
-  assert.match(xml, /produto\.html\?slug=seguro-bike/);
+  assert.match(xml, new RegExp(`<loc>${base}/seguro-bike</loc>`));
   await api('PUT', `/api/produtos/admin/${criado.data.id}`, { token: adminToken, body: { ativo: false } });
   xml = await (await fetch(`${base}/sitemap.xml`)).text();
-  assert.doesNotMatch(xml, /produto\.html\?slug=seguro-bike/);
-  assert.match(xml, /produto\.html\?slug=seguro-auto/);
+  assert.doesNotMatch(xml, /\/seguro-bike</);
+  assert.match(xml, new RegExp(`<loc>${base}/seguro-auto</loc>`));
 
   // Produto sem palavras-chave não ganha meta keywords vazia
   const semKw = await (await fetch(`${base}/produto.html?slug=seguro-auto`)).text();
@@ -470,7 +470,7 @@ test('páginas editáveis: salvar, aplicar no HTML do servidor e restaurar', asy
   assert.match(pol, /<h2>Seção nova<\/h2>/);
   assert.match(pol, /<li>item a<\/li>/);
   assert.match(pol, /<a href="#">link<\/a>/, 'link javascript: é neutralizado');
-  assert.match(pol, /<a href="contato\.html">contato<\/a>/);
+  assert.match(pol, /<a href="\/contato">contato<\/a>/, 'link interno vira endereço amigável');
   const sobre = await (await fetch(`${base}/sobre.html`)).text();
   assert.match(sobre, /SUSEP 123/, 'rodapé global vale em todas as páginas');
 
@@ -696,4 +696,146 @@ test('motivo da perda: obrigatório ao perder, entra no histórico e some ao rea
   await api('PUT', `/api/leads/${id}`, { token: adminToken, body: { status: 'contato_realizado' } });
   l = (await api('GET', `/api/leads/${id}`, { token: adminToken })).data;
   assert.equal(l.motivo_perda, null);
+});
+
+test('SEO: endereços amigáveis, 301 dos antigos e barra final', async () => {
+  const get = (p) => fetch(base + p, { redirect: 'manual' });
+  const casos = {
+    '/sobre.html': '/sobre', '/contato.html': '/contato', '/blog.html': '/blog', '/index.html': '/',
+    '/politica-de-privacidade.html': '/politica-de-privacidade',
+    '/produto.html?slug=seguro-auto': '/seguro-auto',
+    '/produto.html?slug=seguro-auto&utm_source=google': '/seguro-auto?utm_source=google',
+    '/artigo.html?slug=meu-artigo': '/blog/meu-artigo',
+    '/sobre/': '/sobre',
+    '/produto.html?id=seguro-auto': '/seguro-auto',
+    '//outro-site.com/': '/outro-site.com',
+  };
+  for (const [de, para] of Object.entries(casos)) {
+    const r = await get(de);
+    assert.equal(r.status, 301, de);
+    assert.equal(r.headers.get('location'), para, de);
+  }
+  for (const p of ['/', '/sobre', '/contato', '/blog', '/politica-de-privacidade', '/seguro-auto']) {
+    assert.equal((await get(p)).status, 200, p);
+  }
+  assert.equal((await get('/nao-existe')).status, 404);
+  assert.equal((await get('/crm/')).status, 200, 'CRM não é redirecionado');
+});
+
+test('SEO: canonical, links internos, robots e dados estruturados nas páginas', async () => {
+  const home = await (await fetch(`${base}/`)).text();
+  assert.match(home, new RegExp(`<link rel="canonical" href="${base}/" />`));
+  assert.match(home, /<meta name="robots" content="index, follow, max-image-preview:large/);
+  assert.doesNotMatch(home, /vidadeouro\.com\.br\//, 'sem o domínio antigo fixo');
+  assert.doesNotMatch(home, /href="[a-z-]+\.html/, 'sem links para *.html');
+  assert.doesNotMatch(home, /(href|src)="assets\//, 'assets a partir da raiz');
+  assert.match(home, /href="\/seguro-auto"/);
+  assert.match(home, /"@type":"WebSite"/);
+  assert.match(home, /"@type": "InsuranceAgency"/);
+  assert.match(home, /"@type":"FAQPage"/);
+  assert.equal((home.match(/<h1[\s>]/g) || []).length, 1, 'um H1 por página');
+
+  const sobre = await (await fetch(`${base}/sobre`)).text();
+  assert.match(sobre, new RegExp(`<link rel="canonical" href="${base}/sobre" />`));
+  assert.match(sobre, /"@type":"AboutPage"/);
+  assert.match(sobre, /"@type":"BreadcrumbList"/);
+  assert.match((await (await fetch(`${base}/contato`)).text()), /"@type":"ContactPage"/);
+
+  const auto = await (await fetch(`${base}/seguro-auto`)).text();
+  assert.match(auto, new RegExp(`<link rel="canonical" id="pageCanonical" href="${base}/seguro-auto" />`));
+  assert.match(auto, /<div class="cob-card"><h3>/, 'coberturas já no HTML');
+  assert.match(auto, /<span class="seg-chip">/, 'seguradoras já no HTML');
+  assert.match(auto, /<button class="faq__q"/, 'perguntas já no HTML');
+  assert.match(auto, /"@type":"FAQPage"/);
+  assert.match(auto, /"@type":"Service"/);
+  assert.match(auto, /"@type":"BreadcrumbList"/);
+  assert.match(auto, /<img id="produtoHeroImg" class="produto-hero__img" src="\/assets\/img\/produtos\/seguro-auto\.jpg" alt="Seguro Auto"/);
+  const desc = auto.match(/<meta name="description" content="([^"]*)"/)[1];
+  assert.ok(desc.length <= 170, 'descrição no tamanho do Google');
+
+  const robots = await (await fetch(`${base}/robots.txt`)).text();
+  assert.match(robots, /User-agent: OAI-SearchBot/);
+  assert.match(robots, /User-agent: Googlebot/);
+  assert.match(robots, /Disallow: \/crm\//);
+  assert.match(robots, new RegExp(`Sitemap: ${base}/sitemap.xml`));
+
+  const xml = await (await fetch(`${base}/sitemap.xml`)).text();
+  assert.match(xml, new RegExp(`<loc>${base}/sobre</loc>`));
+  assert.doesNotMatch(xml, /\.html/);
+  assert.match(xml, /<image:loc>/);
+});
+
+test('SEO: artigo com texto completo no HTML e endereço /blog/<slug>', async () => {
+  const criado = await api('POST', '/api/blog/admin', { token: adminToken, body: {
+    titulo: 'Guia do seguro residencial', conteudo: '## O que cobre\n\nIncêndio e **roubo**.\n\n- Item um\n- Item dois',
+    resumo: 'Entenda as coberturas', status: 'publicado',
+  }});
+  assert.equal(criado.status, 201);
+  const html = await (await fetch(`${base}/blog/guia-do-seguro-residencial`)).text();
+  assert.match(html, /<div id="articleContent" data-ready="1">/);
+  assert.match(html, /<h1>Guia do seguro residencial<\/h1>/);
+  assert.match(html, /<h2>O que cobre<\/h2>/);
+  assert.match(html, /Incêndio e <strong>roubo<\/strong>/);
+  assert.match(html, /<li>Item dois<\/li>/);
+  assert.match(html, new RegExp(`<link rel="canonical" href="${base}/blog/guia-do-seguro-residencial" />`));
+  assert.match(html, /"@type":"BlogPosting"/);
+
+  const blog = await (await fetch(`${base}/blog`)).text();
+  assert.match(blog, /href="\/blog\/guia-do-seguro-residencial"/, 'lista de artigos rastreável sem JS');
+
+  const missing = await fetch(`${base}/blog/nao-existe`);
+  assert.equal(missing.status, 404);
+  assert.match(await missing.text(), /noindex/);
+  await api('DELETE', `/api/blog/admin/${criado.data.id}`, { token: adminToken });
+});
+
+test('SEO: produto não pode usar endereço de página do site', async () => {
+  const r = await api('POST', '/api/produtos/admin', { token: adminToken, body: { nome: 'Blog', slug: 'blog' } });
+  assert.equal(r.status, 400);
+  assert.match(r.data.error, /reservado/);
+});
+
+test('SEO: Google Tag Manager, GA4 e Search Console por variável de ambiente', () => {
+  const seo = require('../seo');
+  const req = { protocol: 'https', get: () => 'exemplo.com.br' };
+  const html = '<html><head>\n<meta charset="UTF-8" />\n<title>T</title></head><body>\n<p>x</p></body></html>';
+  const saved = { ...process.env };
+  try {
+    process.env.GTM_ID = 'GTM-ABC1234';
+    process.env.GOOGLE_SITE_VERIFICATION = 'codigo-gsc';
+    let out = seo.finalize(html, req, { path: '/' }).html;
+    assert.match(out, /<meta name="google-site-verification" content="codigo-gsc" \/>/);
+    assert.match(out, /googletagmanager\.com\/gtm\.js\?id=/);
+    assert.match(out, /'GTM-ABC1234'/);
+    assert.match(out, /<body>\n  <noscript><iframe src="https:\/\/www\.googletagmanager\.com\/ns\.html\?id=GTM-ABC1234"/);
+    assert.match(out, /gtag\('consent','default',\{ad_storage:'denied'/, 'Consent Mode: negado até aceitar os cookies');
+    assert.ok(out.indexOf('consent') < out.indexOf('gtm.js'), 'consentimento antes do GTM');
+
+    delete process.env.GTM_ID;
+    process.env.GA4_ID = 'G-TESTE12345';
+    out = seo.finalize(html, req, { path: '/' }).html;
+    assert.match(out, /gtag\/js\?id=G-TESTE12345/);
+    assert.doesNotMatch(out, /gtm\.js/);
+
+    process.env.GA4_ID = 'G-"><script>';
+    out = seo.finalize(html, req, { path: '/' }).html;
+    assert.doesNotMatch(out, /googletagmanager/, 'ID inválido é ignorado');
+    assert.equal(seo.cspExtras().script.length, 0);
+  } finally {
+    for (const k of ['GTM_ID', 'GA4_ID', 'GOOGLE_SITE_VERIFICATION']) {
+      if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
+    }
+  }
+});
+
+test('SEO: SITE_URL define o domínio de canonical, sitemap e robots', async () => {
+  process.env.SITE_URL = 'https://www.exemplo.com.br/';
+  try {
+    const sobre = await (await fetch(`${base}/sobre`)).text();
+    assert.match(sobre, /<link rel="canonical" href="https:\/\/www\.exemplo\.com\.br\/sobre" \/>/);
+    assert.match(await (await fetch(`${base}/robots.txt`)).text(), /Sitemap: https:\/\/www\.exemplo\.com\.br\/sitemap\.xml/);
+    assert.match(await (await fetch(`${base}/sitemap.xml`)).text(), /<loc>https:\/\/www\.exemplo\.com\.br\/seguro-auto<\/loc>/);
+  } finally {
+    delete process.env.SITE_URL;
+  }
 });

@@ -1,6 +1,21 @@
+# Arquivo de reserva: o servidor gera o robots.txt (server/seo.js) com o
+# domínio de SITE_URL. Mantido igual para hospedagens que sirvam a pasta direto.
+
+User-agent: Googlebot
+User-agent: Googlebot-Image
+User-agent: Bingbot
+Allow: /
+Disallow: /crm/
+Disallow: /api/
+
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /crm/
+Disallow: /api/
+
 User-agent: *
 Allow: /
-
 Disallow: /crm/
 Disallow: /api/
 

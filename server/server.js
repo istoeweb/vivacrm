@@ -15,6 +15,7 @@ const articlePage = require('./article-page');
 const productPage = require('./product-page');
 const sitePage = require('./site-page');
 const sitemap = require('./sitemap');
+const seo = require('./seo');
 
 const authRoutes = require('./routes/auth');
 const leadsRoutes = require('./routes/leads');
@@ -36,21 +37,30 @@ app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
 // Schema/migrações rodam ao carregar o db; as requisições esperam terminar.
-app.use((_req, _res, next) => { db.ready.then(() => next(), next); });
+// Se o banco estiver fora (ex.: Supabase hibernado), as páginas públicas, o
+// robots.txt e o sitemap continuam no ar com o conteúdo dos arquivos — o Google
+// e o ChatGPT nunca recebem erro 500. Só a API e o CRM dependem do banco.
+const dependeDoBanco = (p) => p.startsWith('/api') || p.startsWith('/crm');
+app.use((req, _res, next) => {
+  db.ensureReady().then(() => next(), (err) => (dependeDoBanco(req.path) ? next(err) : next()));
+});
 
 // Headers de segurança + CSP. Como o CRM/site usam scripts inline e handlers
 // onclick, o script precisa de 'unsafe-inline'; ainda assim mantemos restrição
 // de origens, object-src 'none', base-uri e frame-ancestors (anti-clickjacking).
+// Com GTM_ID/GA4_ID definidos, as origens do Google entram na lista.
+const csp = seo.cspExtras();
 app.use(helmet({
   contentSecurityPolicy: {
     useDefaults: true,
     directives: {
-      'script-src': ["'self'", "'unsafe-inline'"],
+      'script-src': ["'self'", "'unsafe-inline'", ...csp.script],
       'script-src-attr': ["'unsafe-inline'"],
       'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       'font-src': ["'self'", 'https://fonts.gstatic.com', 'data:'],
       'img-src': ["'self'", 'data:', 'https:'],
-      'connect-src': ["'self'"],
+      'connect-src': ["'self'", ...csp.connect],
+      ...(csp.frame.length ? { 'frame-src': ["'self'", ...csp.frame] } : {}),
     },
   },
 }));
@@ -113,31 +123,79 @@ if (fs.existsSync(assetsDir)) {
   app.use('/assets', express.static(assetsDir));
 }
 
-// Site institucional: somente arquivos públicos permitidos. Não expõe a raiz
-// inteira do projeto (que também contém .env, banco SQLite, PHP e arquivos ZIP).
+// Site institucional: somente as páginas públicas, em endereços amigáveis.
+// Não expõe a raiz do projeto (que também contém .env, banco SQLite, PHP e ZIP).
+//   /  /sobre  /contato  /blog  /politica-de-privacidade
+//   /<produto>        (ex.: /seguro-auto)  — antes: produto.html?slug=seguro-auto
+//   /blog/<artigo>                         — antes: artigo.html?slug=<artigo>
+// Os endereços antigos respondem 301 para os novos (o Google transfere a relevância).
 const siteDir = path.join(__dirname, '..');
-const publicPages = new Set([
-  'index.html',
-  'produto.html',
-  'sobre.html',
-  'contato.html',
-  'politica-de-privacidade.html',
-  'blog.html',
-  'artigo.html',
-]);
 const renderSite = sitePage(siteDir);
-app.get('/', asyncHandler(renderSite('index.html')));
-app.get('/artigo.html', asyncHandler(articlePage(siteDir)));
-app.get('/produto.html', asyncHandler(productPage(siteDir)));
-app.get('/:page', (req, res, next) => {
-  if (!publicPages.has(req.params.page)) return next();
-  if (sitePage.PAGE_IDS[req.params.page]) return asyncHandler(renderSite(req.params.page))(req, res, next);
-  res.sendFile(path.join(siteDir, req.params.page));
+const renderProduct = productPage(siteDir);
+const renderArticle = articlePage(siteDir);
+
+// Lista de artigos já no HTML do /blog: links rastreáveis sem JavaScript.
+async function blogList(html) {
+  const posts = await db.all(`SELECT titulo, slug, resumo, categoria, imagem_url, publicado_em FROM blog_posts
+    WHERE status='publicado' ORDER BY publicado_em DESC LIMIT 30`);
+  if (!posts.length) return html;
+  const items = posts.map((p) => {
+    const href = seo.articlePath(p.slug);
+    const img = /^(https:\/\/|\/?assets\/)/.test(String(p.imagem_url || ''))
+      ? `<img class="news-item__image" src="${seo.esc(p.imagem_url)}" alt="${seo.esc(p.titulo)}" loading="lazy" decoding="async">`
+      : '<div class="news-item__cover" aria-hidden="true">VO</div>';
+    return `<article class="news-item"><a href="${href}">${img}</a><div><span class="news-item__tag">${seo.esc(p.categoria || 'Conteúdo')}</span>`
+      + `<h2><a href="${href}">${seo.esc(p.titulo)}</a></h2><p>${seo.esc(p.resumo || '')}</p></div></article>`;
+  }).join('');
+  return html.replace('<div id="blogGrid"></div>', () => `<div id="blogGrid">${items}</div>`);
+}
+
+const redirect301 = (res, to) => res.redirect(301, to);
+const legacyTarget = (req, to) => {
+  const qs = new URLSearchParams(req.query);
+  qs.delete('slug');
+  qs.delete('id');
+  const rest = qs.toString();
+  return rest ? `${to}?${rest}` : to; // preserva utm_* e afins
+};
+
+// Barra no fim: /sobre/ → /sobre (um único endereço por página).
+app.get(/^\/(.+)\/$/, (req, res, next) => {
+  if (dependeDoBanco(req.path)) return next();
+  const q = req.originalUrl.slice(req.path.length);
+  // Uma barra só no começo: "//outro-site.com/" nunca vira redirecionamento externo.
+  return redirect301(res, `/${req.path.replace(/^\/+|\/+$/g, '')}${q}`);
 });
-app.get('/robots.txt', (_req, res) => res.sendFile(path.join(siteDir, 'robots.txt')));
+
+app.get('/', asyncHandler(renderSite('index.html')));
+app.get('/blog', asyncHandler(renderSite('blog.html', blogList)));
+app.get('/blog/:slug', asyncHandler(renderArticle));
+for (const [arquivo, rota] of Object.entries(seo.PAGE_PATHS)) {
+  if (rota !== '/' && rota !== '/blog') app.get(rota, asyncHandler(renderSite(arquivo)));
+  app.get(`/${arquivo}`, (req, res) => redirect301(res, legacyTarget(req, rota)));
+}
+app.get('/produto.html', (req, res, next) => {
+  const slug = String(req.query.slug || req.query.id || '');
+  if (seo.isSlug(slug)) return redirect301(res, legacyTarget(req, seo.productPath(slug)));
+  req.params.slug = '';
+  return renderProduct(req, res).catch(next);
+});
+app.get('/artigo.html', (req, res, next) => {
+  const slug = String(req.query.slug || '');
+  if (seo.isSlug(slug)) return redirect301(res, legacyTarget(req, seo.articlePath(slug)));
+  req.params.slug = '';
+  return renderArticle(req, res).catch(next);
+});
+app.get('/robots.txt', (req, res) => res.type('text/plain').send(seo.robotsTxt(seo.siteUrl(req))));
 app.get('/sitemap.xml', asyncHandler(sitemap(siteDir)));
 // Favicon global (site + CRM): usa o símbolo da logo da marca e evita o 404 de /favicon.ico
 app.get('/favicon.ico', (_req, res) => res.sendFile(path.join(assetsDir, 'img', 'logo-simbolo.png')));
+
+// Página de produto: /<slug>. Fica por último entre as rotas do site.
+app.get('/:slug', (req, res, next) => {
+  if (!seo.isSlug(req.params.slug) || seo.RESERVED.has(req.params.slug)) return next();
+  return renderProduct(req, res).catch(next);
+});
 
 // Rate limit estrito nas rotas públicas antes das rotas gerais
 app.use('/api/auth/login', publicLimiter);

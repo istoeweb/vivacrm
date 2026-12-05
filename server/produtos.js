@@ -1,5 +1,5 @@
 /*
- * Produtos do site (páginas produto.html?slug=...) guardados no banco e
+ * Produtos do site (páginas /<slug>, ex.: /seguro-auto) guardados no banco e
  * editados no CRM. Este módulo concentra:
  *   - a validação/normalização do que chega do CRM (clean);
  *   - a conversão linha do banco → objeto usado pelo site (fromRow);
@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { cleanKeywords } = require('./utils');
+const { RESERVED } = require('./seo');
 
 const GRUPOS = ['seguros', 'saude', 'outros'];
 const GRUPO_LABEL = { seguros: 'Seguros', saude: 'Saúde', outros: 'Outros produtos' };
@@ -50,6 +51,8 @@ function clean(body, existing) {
   const nome = str(pick('nome'), 120);
   const slug = slugify(body.slug || cur.slug || nome);
   if (!nome || !slug) return { error: 'Nome é obrigatório' };
+  // O produto fica em /<slug>: não pode usar o endereço de uma página do site.
+  if (RESERVED.has(slug)) return { error: `O endereço "/${slug}" é reservado do site. Escolha outro.` };
   const grupo = GRUPOS.includes(pick('grupo')) ? pick('grupo') : 'seguros';
   const ordem = Number.isFinite(Number(pick('ordem'))) ? Math.max(0, Math.min(9999, Math.round(Number(pick('ordem'))))) : 0;
   const ativoRaw = pick('ativo');
