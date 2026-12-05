@@ -9,11 +9,11 @@ document.addEventListener('DOMContentLoaded', () => {
   if (publicNav) {
     publicNav.innerHTML = [
       '<ul class="nav__list">',
-      '<li><a href="index.html" class="nav__link">Início</a></li>',
-      '<li class="nav__item nav__item--dropdown"><a href="index.html#produtos" class="nav__link">Seguros <span class="nav__arrow">&#9660;</span></a><ul class="nav__dropdown"><li><a href="produto.html?slug=seguro-auto">Seguro Auto</a></li><li><a href="produto.html?slug=seguro-moto">Seguro Moto</a></li><li><a href="produto.html?slug=seguro-caminhao">Seguro Caminhão</a></li><li><a href="produto.html?slug=seguro-vida">Seguro de Vida</a></li><li><a href="produto.html?slug=seguro-residencial">Seguro Residencial</a></li><li><a href="produto.html?slug=seguro-empresarial">Seguro Empresarial</a></li><li><a href="produto.html?slug=seguro-viagem">Seguro Viagem</a></li></ul></li>',
-      '<li class="nav__item nav__item--dropdown"><a href="index.html#saude" class="nav__link">Saúde <span class="nav__arrow">&#9660;</span></a><ul class="nav__dropdown"><li><a href="produto.html?slug=planos-saude">Planos de Saúde</a></li><li><a href="produto.html?slug=sao-francisco-vida">São Francisco Vida</a></li><li><a href="produto.html?slug=santa-casa-saude">Santa Casa Saúde SJC</a></li><li><a href="produto.html?slug=planos-odontologicos">Planos Odontológicos</a></li><li><a href="produto.html?slug=porto-saude">Porto Saúde</a></li><li><a href="produto.html?slug=sulamerica-saude">SulAmérica Saúde</a></li><li><a href="produto.html?slug=bradesco-saude">Bradesco Saúde</a></li><li><a href="produto.html?slug=amil">Amil</a></li><li><a href="produto.html?slug=unimed">Unimed SJC</a></li></ul></li>',
-      '<li class="nav__item nav__item--dropdown"><a href="index.html#outros-produtos" class="nav__link">Outros produtos <span class="nav__arrow">&#9660;</span></a><ul class="nav__dropdown"><li><a href="produto.html?slug=consorcios">Consórcios</a></li><li><a href="produto.html?slug=previdencia">Previdência Privada</a></li><li><a href="produto.html?slug=certificado-digital">Certificado Digital</a></li></ul></li>',
-      '<li><a href="sobre.html" class="nav__link">Sobre</a></li><li><a href="contato.html" class="nav__link">Contato</a></li><li><a href="blog.html" class="nav__link">Blog</a></li></ul>',
+      '<li><a href="/" class="nav__link">Início</a></li>',
+      '<li class="nav__item nav__item--dropdown"><a href="/#produtos" class="nav__link">Seguros <span class="nav__arrow">&#9660;</span></a><ul class="nav__dropdown"><li><a href="/seguro-auto">Seguro Auto</a></li><li><a href="/seguro-moto">Seguro Moto</a></li><li><a href="/seguro-caminhao">Seguro Caminhão</a></li><li><a href="/seguro-vida">Seguro de Vida</a></li><li><a href="/seguro-residencial">Seguro Residencial</a></li><li><a href="/seguro-empresarial">Seguro Empresarial</a></li><li><a href="/seguro-viagem">Seguro Viagem</a></li></ul></li>',
+      '<li class="nav__item nav__item--dropdown"><a href="/#saude" class="nav__link">Saúde <span class="nav__arrow">&#9660;</span></a><ul class="nav__dropdown"><li><a href="/planos-saude">Planos de Saúde</a></li><li><a href="/sao-francisco-vida">São Francisco Vida</a></li><li><a href="/santa-casa-saude">Santa Casa Saúde SJC</a></li><li><a href="/planos-odontologicos">Planos Odontológicos</a></li><li><a href="/porto-saude">Porto Saúde</a></li><li><a href="/sulamerica-saude">SulAmérica Saúde</a></li><li><a href="/bradesco-saude">Bradesco Saúde</a></li><li><a href="/amil">Amil</a></li><li><a href="/unimed">Unimed SJC</a></li></ul></li>',
+      '<li class="nav__item nav__item--dropdown"><a href="/#outros-produtos" class="nav__link">Outros produtos <span class="nav__arrow">&#9660;</span></a><ul class="nav__dropdown"><li><a href="/consorcios">Consórcios</a></li><li><a href="/previdencia">Previdência Privada</a></li><li><a href="/certificado-digital">Certificado Digital</a></li></ul></li>',
+      '<li><a href="/sobre" class="nav__link">Sobre</a></li><li><a href="/contato" class="nav__link">Contato</a></li><li><a href="/blog" class="nav__link">Blog</a></li></ul>',
       '<a href="https://wa.me/5512976002718" target="_blank" rel="noopener noreferrer" class="btn btn--whatsapp nav__cta">WhatsApp</a>'
     ].join('');
 
@@ -31,7 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const lista = grupo && produtos.filter((p) => p.grupo === grupo);
           if (!lista || !lista.length) return;
           item.querySelector('.nav__dropdown').innerHTML = lista
-            .map((p) => '<li><a href="produto.html?slug=' + encodeURIComponent(p.slug) + '">' + escHtml(p.nome) + '</a></li>')
+            .map((p) => '<li><a href="/' + encodeURIComponent(p.slug) + '">' + escHtml(p.nome) + '</a></li>')
             .join('');
         });
       })
@@ -73,7 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="cookie-banner__icon" aria-hidden="true">🍪</div>
         <div class="cookie-banner__text">
           <h2 id="cookieBannerTitle">Sua privacidade importa</h2>
-          <p>Usamos recursos essenciais para o funcionamento e a segurança do site. Você pode aceitar ou recusar cookies opcionais. Saiba mais na <a href="politica-de-privacidade.html#cookies">Política de Privacidade</a>.</p>
+          <p>Usamos recursos essenciais para o funcionamento e a segurança do site. Você pode aceitar ou recusar cookies opcionais. Saiba mais na <a href="/politica-de-privacidade#cookies">Política de Privacidade</a>.</p>
         </div>
         <div class="cookie-banner__actions">
           <button type="button" class="btn btn--cookie-secondary" data-cookie-choice="essential">Recusar opcionais</button>
@@ -187,17 +187,20 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ---- Indicação da página atual no menu ----
-  const currentFile = location.pathname.split('/').pop() || 'index.html';
+  // Endereços amigáveis: /, /sobre, /contato, /blog (e /blog/<artigo>), /<produto>.
+  const PAGINAS_FIXAS = ['/', '/sobre', '/contato', '/blog', '/politica-de-privacidade'];
+  const currentPath = location.pathname.replace(/\/+$/, '') || '/';
+  const currentSection = currentPath.startsWith('/blog/') ? '/blog' : currentPath;
   document.querySelectorAll('.nav__link').forEach(link => {
-    const linkPage = new URL(link.href, location.href).pathname.split('/').pop() || 'index.html';
-    if (linkPage === currentFile && !link.hash) {
+    const linkPath = new URL(link.href, location.href).pathname.replace(/\/+$/, '') || '/';
+    if (linkPath === currentSection && !link.hash) {
       link.classList.add('nav__link--active');
       link.setAttribute('aria-current', 'page');
     }
   });
 
-  if (currentFile === 'produto.html') {
-    const slug = new URLSearchParams(location.search).get('slug') || '';
+  if (!PAGINAS_FIXAS.includes(currentSection) && document.getElementById('pageH1')) {
+    const slug = currentPath.split('/').pop() || '';
     const healthSlugs = ['planos-saude', 'porto-saude', 'sulamerica-saude', 'bradesco-saude', 'amil', 'unimed'];
     const otherSlugs = ['consorcios', 'previdencia', 'certificado-digital'];
     const sectionHash = healthSlugs.includes(slug) ? '#saude' : otherSlugs.includes(slug) ? '#outros-produtos' : '#produtos';

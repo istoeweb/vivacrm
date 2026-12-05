@@ -15,6 +15,10 @@ const ready = seed({ demo: !persistent }).then(async ({ created }) => {
   if (created && !persistent && process.env.ADMIN_PASSWORD) {
     await db.run('UPDATE usuarios SET ativo = 0 WHERE email = ?', 'joao@vidadeouro.com.br');
   }
+}).catch((err) => {
+  // Banco fora no cold start: o site público segue no ar (server.js usa os
+  // arquivos) e a API tenta reconectar nas próximas requisições.
+  console.error('Seed não rodou:', err.message);
 });
 
 module.exports = async (req, res) => {

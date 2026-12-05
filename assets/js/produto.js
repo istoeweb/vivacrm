@@ -4,9 +4,10 @@
    =================================== */
 
 (function () {
+  // Endereço amigável /<slug> (ex.: /seguro-auto); ?slug= fica por compatibilidade.
   function getSlug() {
     const params = new URLSearchParams(window.location.search);
-    return params.get('slug');
+    return params.get('slug') || decodeURIComponent(window.location.pathname.replace(/\/+$/, '').split('/').pop() || '');
   }
 
   function esc(s) {
@@ -88,13 +89,13 @@
     const heroWrap = document.getElementById('produtoHeroImgWrap');
     if (heroImg && heroWrap) {
       heroImg.alt = data.nome;
-      heroImg.src = data.imagem_url || ('assets/img/produtos/' + slug + '.jpg');
+      heroImg.src = data.imagem_url || ('/assets/img/produtos/' + slug + '.jpg');
       heroImg.onerror = function () { heroWrap.remove(); };
     }
 
     const cobGrid = document.getElementById('coberturasGrid');
     cobGrid.innerHTML = data.coberturas.map(c =>
-      '<div class="cob-card"><h4>' + esc(c.t) + '</h4><p>' + esc(c.d) + '</p></div>'
+      '<div class="cob-card"><h3>' + esc(c.t) + '</h3><p>' + esc(c.d) + '</p></div>'
     ).join('');
 
     const segList = document.getElementById('segList');
@@ -112,16 +113,7 @@
 
     bindFaqAccordion();
 
-    document.querySelector('meta[name="description"]')
-      .setAttribute('content', data.tagline + ' — Vida de Ouro Jacareí, corretora de seguros no Vale do Paraíba e Litoral Norte.');
-
-    // Canonical e Open Graph dinâmicos por produto
-    const canonicalUrl = 'https://vidadeouro.com.br/produto.html?slug=' + slug;
-    const setAttr = (sel, attr, val) => { const el = document.querySelector(sel); if (el) el.setAttribute(attr, val); };
-    setAttr('#pageCanonical', 'href', canonicalUrl);
-    setAttr('#ogUrl', 'content', canonicalUrl);
-    setAttr('#ogTitle', 'content', data.nome + ' | Vida de Ouro Jacareí');
-    setAttr('#ogDescription', 'content', data.tagline + ' — corretora de seguros no Vale do Paraíba e Litoral Norte.');
+    // Título, descrição, canonical e Open Graph já vêm do servidor (server/product-page.js).
   }
 
   document.addEventListener('DOMContentLoaded', function () {

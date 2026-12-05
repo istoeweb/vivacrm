@@ -37,7 +37,7 @@
       img.className = 'card__thumb';
       img.loading = 'lazy';
       img.decoding = 'async';
-      img.src = 'assets/img/produtos/' + slug + '.jpg';
+      img.src = '/assets/img/produtos/' + slug + '.jpg';
       img.onerror = function () { img.remove(); };
       card.prepend(img);
     });

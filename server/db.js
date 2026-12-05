@@ -269,6 +269,8 @@ function createDriver() {
       connectionString: url,
       ssl: local ? false : { rejectUnauthorized: false },
       max: Number(process.env.PG_POOL_MAX) || 5,
+      // Sem limite, um banco hibernado segura cada requisição por muitos segundos.
+      connectionTimeoutMillis: Number(process.env.PG_CONNECT_TIMEOUT_MS) || 5000,
     }));
   }
   if (process.env.DB_DRIVER === 'pglite') {
@@ -393,7 +395,25 @@ db.insert = async (sql, ...params) => {
   const row = await db.get(`${sql} RETURNING id`, ...params);
   return { changes: 1, lastInsertRowid: row.id };
 };
-db.ready = init(db);
-db.ready.catch((err) => console.error('Falha ao preparar o banco de dados:', err));
+// Uma falha na preparação (banco hibernado, rede) não deixa o processo preso a
+// ela para sempre: depois de RETRY_MS, a próxima requisição tenta de novo.
+const RETRY_MS = 10000;
+let failedAt = 0;
+function prepare() {
+  const ready = init(db);
+  ready.catch((err) => {
+    failedAt = Date.now();
+    console.error('Falha ao preparar o banco de dados:', err);
+  });
+  return ready;
+}
+db.ready = prepare();
+db.ensureReady = () => {
+  if (failedAt && Date.now() - failedAt > RETRY_MS) {
+    failedAt = 0;
+    db.ready = prepare();
+  }
+  return db.ready;
+};
 
 module.exports = db;

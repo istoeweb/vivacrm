@@ -46,6 +46,12 @@ Variáveis de ambiente disponíveis (ver [.env.example](server/.env.example)):
 | `PORT`            | Porta do servidor (padrão `3001`).                               |
 | `NODE_ENV`        | `development` ou `production`.                                   |
 | `ALLOWED_ORIGINS` | Origens permitidas no CORS, separadas por vírgula (vazio = livre).|
+| `SITE_URL`        | Domínio oficial do site (ex.: `https://www.vidadeouro.com.br`). Vai no canonical, Open Graph, JSON-LD, sitemap e robots. Vazio = host da requisição. |
+| `GTM_ID`          | Google Tag Manager (`GTM-XXXXXXX`). Com ele o GA4 é configurado dentro do GTM. |
+| `GA4_ID`          | GA4 direto (`G-XXXXXXXXXX`), só se não usar GTM. |
+| `GOOGLE_SITE_VERIFICATION` | Código da meta tag de verificação do Google Search Console. |
+| `BING_SITE_VERIFICATION`   | Código de verificação do Bing Webmaster Tools (opcional). |
+| `PG_CONNECT_TIMEOUT_MS`    | Tempo máximo para conectar ao Postgres (padrão 5000). |
 
 ## Rodando
 
@@ -66,6 +72,23 @@ npm start       # inicia o servidor
 | Corretor  | joao@vidadeouro.com.br        | `corretor123`|
 
 > **Troque essas senhas antes de ir para produção.**
+
+## SEO
+
+- **Endereços amigáveis:** `/sobre`, `/contato`, `/blog`, `/politica-de-privacidade`,
+  `/<produto>` (ex.: `/seguro-auto`) e `/blog/<artigo>`. Os antigos (`*.html`,
+  `produto.html?slug=`, `artigo.html?slug=`) respondem **301** para os novos.
+- **Conteúdo no HTML do servidor** (sem depender de JavaScript): textos, preços,
+  coberturas, seguradoras, FAQ dos produtos e o texto completo dos artigos — lido
+  pelo Google e pelo ChatGPT (OAI-SearchBot não executa JavaScript).
+- **Dados estruturados (JSON-LD):** InsuranceAgency, WebSite, WebPage/AboutPage/ContactPage,
+  Service, FAQPage, BlogPosting e BreadcrumbList.
+- **robots.txt** gerado pelo servidor, com acesso explícito a Googlebot, Bingbot,
+  OAI-SearchBot e ChatGPT-User; **sitemap.xml** com produtos e artigos do banco e imagens.
+- **Google Tag Manager / GA4** com Consent Mode v2: nada é medido até o visitante
+  aceitar os cookies no aviso do site (LGPD).
+- Se o banco cair, as páginas públicas, o robots e o sitemap continuam no ar.
+- Código em [server/seo.js](server/seo.js).
 
 ## Segurança
 
