@@ -229,12 +229,23 @@ const adminReady = process.env.ADMIN_PASSWORD
   ? db.ready.then(() => require('./seed').seed().catch((err) => console.error('Seed do admin falhou:', err)))
   : db.ready;
 
-if (require.main === module) {
-  adminReady.then(() => app.listen(PORT, '0.0.0.0', () => {
-    console.log(`CRM Vida de Ouro rodando em http://localhost:${PORT}`);
-    console.log(`Admin: http://localhost:${PORT}/crm/`);
+// Abre a porta quando executado direto (npm start) e também quando a hospedagem
+// carrega este arquivo por um wrapper (Hostinger/LiteSpeed, Passenger), que só
+// repassa as requisições se o app chamar listen(). Não escuta na Vercel (que usa
+// api/index.js) nem nos testes. Banco fora no início não derruba o processo: o
+// site público sobe com os arquivos e a API reconecta sozinha (db.ensureReady).
+const shouldListen = require.main === module
+  || (!process.env.VERCEL && process.env.NODE_ENV !== 'test' && process.env.NO_LISTEN !== '1');
+
+if (shouldListen) {
+  const start = () => app.listen(PORT, () => {
+    console.log(`CRM Vida de Ouro rodando na porta ${PORT}`);
     console.log(`Banco: ${db.driver}`);
-  }), () => process.exit(1));
+  });
+  adminReady.then(start, (err) => {
+    console.error('Banco indisponível no início; site público no ar, API tentará reconectar:', err.message);
+    start();
+  });
 }
 
 module.exports = app;
