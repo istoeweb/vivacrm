@@ -105,6 +105,20 @@ const publicLimiter = rateLimit({
   message: { error: 'Muitas requisições. Tente novamente mais tarde.' },
 });
 
+// Domínio único: com SITE_URL definida, a variante com/sem "www" redireciona (301)
+// para o domínio oficial — o Google não vê duas cópias do site.
+app.use((req, res, next) => {
+  const site = process.env.SITE_URL;
+  if (!site || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
+  let oficial;
+  try { oficial = new URL(site); } catch { return next(); }
+  const host = String(req.get('host') || '').toLowerCase();
+  const alvo = oficial.host.toLowerCase();
+  const gemeo = alvo.startsWith('www.') ? alvo.slice(4) : `www.${alvo}`;
+  if (host !== gemeo) return next();
+  return res.redirect(301, `${oficial.origin}${req.originalUrl}`);
+});
+
 app.use('/api', apiLimiter);
 
 // Servir frontend admin CRM
