@@ -141,8 +141,27 @@ function cspExtras() {
 
 /* ---------- dados estruturados comuns ---------- */
 
+// Dados completos da corretora (os mesmos do JSON-LD da página inicial), para o
+// Google reconhecer a empresa local em todas as páginas, não só na inicial.
 function organizationRef(base) {
-  return { '@type': 'InsuranceAgency', '@id': `${base}/#organizacao`, name: SITE_NAME, url: `${base}/` };
+  return {
+    '@type': 'InsuranceAgency',
+    '@id': `${base}/#organizacao`,
+    name: SITE_NAME,
+    url: `${base}/`,
+    image: `${base}/assets/img/logo-vida-de-ouro-escuro.png`,
+    logo: `${base}/assets/img/logo-vida-de-ouro-escuro.png`,
+    telephone: '+55-12-97600-2718',
+    email: 'jacarei@vidadeouro.com.br',
+    priceRange: '$$',
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: 'Rua Dr. Pompílio Mercadante, 398, Sala 2010 – Boulevard Office Mall',
+      addressLocality: 'Jacareí',
+      addressRegion: 'SP',
+      addressCountry: 'BR',
+    },
+  };
 }
 
 function breadcrumb(base, items) {
