@@ -161,6 +161,7 @@ function organizationRef(base) {
       streetAddress: 'Rua Dr. Pompílio Mercadante, 398, Sala 2010 – Boulevard Office Mall',
       addressLocality: 'Jacareí',
       addressRegion: 'SP',
+      postalCode: '12308-510',
       addressCountry: 'BR',
     },
   };
