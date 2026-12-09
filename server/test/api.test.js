@@ -789,6 +789,20 @@ test('SEO: artigo com texto completo no HTML e endereço /blog/<slug>', async ()
   await api('DELETE', `/api/blog/admin/${criado.data.id}`, { token: adminToken });
 });
 
+test('SEO: artigo com título longo (slug > 80 caracteres) abre em /blog/<slug>', async () => {
+  const titulo = 'Plano de saúde em Jacareí, São José dos Campos, Vale do Paraíba, Litoral e Grande SP: planos empresariais e familiares';
+  const criado = await api('POST', '/api/blog/admin', { token: adminToken, body: {
+    titulo, conteudo: 'Texto do artigo.', status: 'publicado',
+  }});
+  assert.equal(criado.status, 201);
+  const slug = 'plano-de-saude-em-jacarei-sao-jose-dos-campos-vale-do-paraiba-litoral-e-grande-sp-planos-empresariais-e-familiares';
+  assert.ok(slug.length > 80, `slug de teste precisa passar de 80 caracteres (${slug.length})`);
+  const page = await fetch(`${base}/blog/${slug}`);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /"@type":"BlogPosting"/);
+  await api('DELETE', `/api/blog/admin/${criado.data.id}`, { token: adminToken });
+});
+
 test('SEO: produto não pode usar endereço de página do site', async () => {
   const r = await api('POST', '/api/produtos/admin', { token: adminToken, body: { nome: 'Blog', slug: 'blog' } });
   assert.equal(r.status, 400);
