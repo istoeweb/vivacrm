@@ -39,7 +39,9 @@ const RESERVED = new Set(['sobre', 'contato', 'blog', 'politica-de-privacidade',
   'robots.txt', 'sitemap.xml', 'favicon.ico', 'index', 'produto', 'artigo', 'produtos', 'seguros']);
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const isSlug = (s) => typeof s === 'string' && s.length <= 80 && SLUG_RE.test(s);
+// 140 = o mesmo limite do slugify do blog (routes/blog.js): artigos de título longo
+// geram slugs maiores que 80 e precisam abrir em /blog/<slug>.
+const isSlug = (s) => typeof s === 'string' && s.length <= 140 && SLUG_RE.test(s);
 const productPath = (slug) => `/${encodeURIComponent(slug)}`;
 const articlePath = (slug) => `/blog/${encodeURIComponent(slug)}`;
 
